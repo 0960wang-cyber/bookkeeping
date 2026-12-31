@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>個人財務長</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #f4f1ec;
+      --card: #ffffff;
+      --ink: #1a1918;
+      --muted: #6e6a65;
+      --accent: #b83b22;
+      --accent-hover: #9c301a;
+      --border: #ddd7ce;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif;
+      background: var(--bg); color: var(--ink); padding-bottom: 80px;
+    }
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 16px 10px; font-weight: 600; font-size: 16px;
+    }
+    .sync-btn {
+      font-size: 12px; color: #1e7e34; background: #fff; border: 1px solid #d0e5d5;
+      border-radius: 99px; padding: 4px 10px; cursor: pointer; font-weight: 600;
+    }
+    .container { max-width: 480px; margin: 0 auto; padding: 0 14px; }
+    .seg {
+      display: grid; grid-template-columns: 1fr 1fr; border: 1.5px solid var(--ink);
+      border-radius: 12px; overflow: hidden; background: var(--card); margin-bottom: 14px;
+    }
+    .seg button {
+      border: none; background: transparent; padding: 11px; font-size: 15px;
+      font-weight: 700; color: var(--ink); cursor: pointer;
+    }
+    .seg button.active { background: var(--ink); color: #fff; }
+    h1 { margin: 8px 0 2px; font-size: 28px; font-weight: 800; }
+    .subtitle { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+    .card {
+      background: var(--card); border-radius: 18px; padding: 16px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.04); margin-bottom: 14px;
+    }
+    .cam-btn {
+      width: 100%; border: 2px dashed var(--accent); background: #fff9f7;
+      color: var(--accent); border-radius: 14px; padding: 16px; font-size: 16px;
+      font-weight: 700; cursor: pointer; display: flex; align-items: center;
+      justify-content: center; gap: 8px;
+    }
+    .cam-hint { font-size: 12px; color: var(--muted); margin: 8px 0 14px; line-height: 1.4; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+    label .manage-link { color: var(--accent); text-decoration: underline; margin-left: 4px; cursor: pointer; font-weight: 600; }
+    input, select {
+      width: 100%; padding: 12px; border: 1.5px solid var(--border); border-radius: 12px;
+      font-size: 16px; background: #fff; color: var(--ink); outline: none;
+    }
+    input:focus, select:focus { border-color: var(--ink); }
+    .submit-btn {
+      width: 100%; background: var(--accent); color: #fff; border: none;
+      border-radius: 12px; padding: 14px; font-size: 16px; font-weight: 700;
+      margin-top: 12px; cursor: pointer;
+    }
+    .submit-btn:active { background: var(--accent-hover); }
+    .submit-btn:disabled { opacity: 0.6; }
+    .secondary-btn {
+      width: 100%; background: var(--ink); color: #fff; border: none;
+      border-radius: 12px; padding: 12px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 8px;
+    }
+    .outline-btn {
+      width: 100%; background: #fff; color: var(--ink); border: 1.5px solid var(--border);
+      border-radius: 12px; padding: 12px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 8px;
+    }
+    .tab-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #fff;
+      border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(4, 1fr);
+      padding: 8px 0 14px; max-width: 100%;
+    }
+    .tab-bar button {
+      border: none; background: transparent; color: var(--muted); font-size: 12px;
+      display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer;
+    }
+    .tab-bar button.active { color: var(--accent); font-weight: 700; }
+    .tab-icon { font-size: 19px; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .list-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid #f0ece6; font-size: 14px;
+    }
+    .list-item:last-child { border-bottom: none; }
+    .amt-exp { color: var(--accent); font-weight: 700; }
+    .amt-inc { color: #1e7e34; font-weight: 700; }
+    .badge {
+      display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px;
+      background: #f0ece6; color: var(--muted); margin-right: 4px;
+    }
+    .status-msg {
+      text-align: center; font-size: 13px; margin-top: 8px; min-height: 18px; color: #1e7e34; font-weight: 600;
+    }
+    .modal-bg {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+      align-items: center; justify-content: center; padding: 16px; z-index: 100;
+    }
+    .modal-bg.open { display: flex; }
+    .modal { background: #fff; border-radius: 16px; padding: 18px; width: 100%; max-width: 360px; max-height: 80vh; overflow-y: auto; }
+    .cat-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #eee; }
+    .del-btn { border: none; background: #fee; color: #b83b22; border-radius: 6px; padding: 4px 8px; cursor: pointer; font-size: 12px; }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <span>個人財務長</span>
+  <button class="sync-btn" id="syncIndicator" onclick="syncFromCloud()">🔄 同步雲端</button>
+</div>
+
+<div class="container">
+  <div class="seg" id="ledgerSeg">
+    <button class="active" data-ledger="個人">個人</button>
+    <button data-ledger="家裡">家裡</button>
+  </div>
+
+  <!-- 分頁 1：記帳 -->
+  <div id="page-add" class="page active">
+    <h1>記一筆</h1>
+    <div class="subtitle" id="todayHint">今天還沒記帳</div>
+
+    <div class="card">
+      <input type="file" id="receiptInput" accept="image/*" capture="environment" style="display:none;" />
+      <button class="cam-btn" onclick="document.getElementById('receiptInput').click()">
+        📷 拍收據或發票
+      </button>
+      <div class="cam-hint" id="aiHint">拍好後我會讀出日期、金額和類別，你確認再存。照片不會保存。</div>
+
+      <div class="seg" id="typeSeg">
+        <button class="active" data-type="支出">支出</button>
+        <button data-type="收入">收入</button>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <label>金額 (元)</label>
+          <input type="number" id="amount" placeholder="0" inputmode="numeric" />
+        </div>
+        <div>
+          <label>日期</label>
+          <input type="date" id="date" />
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <label>類別 <span class="manage-link" onclick="openCatModal()">管理</span></label>
+          <select id="category"></select>
+        </div>
+        <div>
+          <label>報稅用途</label>
+          <select id="tax">
+            <option value="無">無</option>
+            <option value="醫藥及生育費">醫藥及生育費</option>
+            <option value="保險費">保險費</option>
+            <option value="捐贈">捐贈</option>
+            <option value="房屋租金">房屋租金</option>
+            <option value="教育學費">教育學費</option>
+            <option value="公司/報帳">公司/報帳</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label>備註</label>
+        <input type="text" id="note" placeholder="例如：午餐、全聯、掛號費" />
+      </div>
+
+      <button class="submit-btn" id="saveBtn" onclick="saveRecord()">存下這筆</button>
+      <div class="status-msg" id="saveStatus"></div>
+    </div>
+  </div>
+
+  <!-- 分頁 2：本月 -->
+  <div id="page-month" class="page">
+    <h1>本月統計</h1>
+    <div class="subtitle" id="monthLabel"></div>
+    <div class="card">
+      <div class="grid2" style="text-align:center;">
+        <div><div style="font-size:12px;color:var(--muted);">總支出</div><div id="sumExp" style="font-size:20px;font-weight:800;color:var(--accent);">$0</div></div>
+        <div><div style="font-size:12px;color:var(--muted);">總收入</div><div id="sumInc" style="font-size:20px;font-weight:800;color:#1e7e34;">$0</div></div>
+      </div>
+      <canvas id="catChart" style="margin-top:10px; max-height:220px;"></canvas>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 8px; font-size:15px;">本月明細</h3>
+      <div id="monthList"></div>
+    </div>
+  </div>
+
+  <!-- 分頁 3：報稅 -->
+  <div id="page-tax" class="page">
+    <h1>報稅彙整</h1>
+    <div class="subtitle">目前帳本所有可列舉或報帳項目</div>
+    <div class="card" id="taxSummary"></div>
+    <div class="card">
+      <h3 style="margin:0 0 8px; font-size:15px;">明細列表</h3>
+      <div id="taxList"></div>
+    </div>
+  </div>
+
+  <!-- 分頁 4：資料與設定 -->
+  <div id="page-data" class="page">
+    <h1>資料與設定</h1>
+    <div class="card">
+      <h3 style="margin:0 0 8px; font-size:15px;">Google 試算表串接（已內建完成）</h3>
+      <label>Apps Script 網頁應用程式網址</label>
+      <input type="text" id="gasUrl" value="https://script.google.com/macros/s/AKfycbz78T7AzM14YU4bh34tF8QDoAcy6UVDpfFoKNMdjo2tef5IGhigeJVcYAPzQARFHwF3TA/exec" />
+      <label style="margin-top:10px;">Gemini API Key（拍照辨識收據用）</label>
+      <input type="password" id="geminiKey" placeholder="填入 Google AI Studio 免費金鑰" />
+      <button class="secondary-btn" onclick="saveSettings()">儲存連線設定</button>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 8px; font-size:15px;">資料匯出與同步</h3>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 8px;">匯出為 UTF-8 CSV，用 Excel 開啟不亂碼。</p>
+      <button class="outline-btn" onclick="syncFromCloud()">立即從 Google 試算表同步</button>
+      <button class="outline-btn" onclick="exportCSV()">匯出全部紀錄 (CSV)</button>
+      <button class="outline-btn" style="color:var(--accent);" onclick="clearAllData()">清空本機快取紀錄</button>
+    </div>
+  </div>
+</div>
+
+<!-- 底部導覽列 -->
+<div class="tab-bar">
+  <button class="active" onclick="switchTab('add', this)"><span class="tab-icon">＋</span>記帳</button>
+  <button onclick="switchTab('month', this)"><span class="tab-icon">📊</span>本月</button>
+  <button onclick="switchTab('tax', this)"><span class="tab-icon">🧾</span>報稅</button>
+  <button onclick="switchTab('data', this)"><span class="tab-icon">🗄️</span>資料</button>
+</div>
+
+<!-- 類別管理視窗 -->
+<div class="modal-bg" id="catModal">
+  <div class="modal">
+    <h3 style="margin-top:0;">管理類別 (<span id="catModalType">支出</span>)</h3>
+    <div id="catList"></div>
+    <div style="display:flex; gap:6px; margin-top:12px;">
+      <input type="text" id="newCatName" placeholder="輸入新類別名稱" />
+      <button class="secondary-btn" style="width:auto; margin:0; padding:0 16px;" onclick="addCategory()">新增</button>
+    </div>
+    <button class="outline-btn" onclick="closeCatModal()">關閉</button>
+  </div>
+</div>
+
+<script>
+  const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbz78T7AzM14YU4bh34tF8QDoAcy6UVDpfFoKNMdjo2tef5IGhigeJVcYAPzQARFHwF3TA/exec";
+
+  let currentLedger = "個人";
+  let currentType = "支出";
+  let records = JSON.parse(localStorage.getItem("cfo_records") || "[]");
+  let categories = JSON.parse(localStorage.getItem("cfo_cats") || JSON.stringify({
+    "支出": ["外食", "買菜/日用品", "交通", "醫療", "水電瓦斯", "孝親/家用", "網購", "其他"],
+    "收入": ["薪資", "獎金", "租金", "投資收益", "其他收入"]
+  }));
+  let chartInstance = null;
+
+  if (!localStorage.getItem("cfo_gas_url")) {
+    localStorage.setItem("cfo_gas_url", DEFAULT_GAS_URL);
+  }
+
+  document.getElementById("date").value = new Date().toISOString().split("T")[0];
+  document.getElementById("gasUrl").value = localStorage.getItem("cfo_gas_url") || DEFAULT_GAS_URL;
+  document.getElementById("geminiKey").value = localStorage.getItem("cfo_gemini_key") || "";
+
+  async function syncFromCloud() {
+    const gasUrl = localStorage.getItem("cfo_gas_url") || DEFAULT_GAS_URL;
+    if (!gasUrl) return;
+    const ind = document.getElementById("syncIndicator");
+    ind.textContent = "⏳ 同步中...";
+    try {
+      const res = await fetch(gasUrl + "?t=" + Date.now());
+      const cloudRecords = await res.json();
+      if (Array.isArray(cloudRecords)) {
+        records = cloudRecords;
+        localStorage.setItem("cfo_records", JSON.stringify(records));
+        ind.textContent = "✅ 已同步 (" + records.length + " 筆)";
+        refreshViews();
+      } else {
+        ind.textContent = "⚠️ 請更新 GAS 版本";
+      }
+    } catch (e) {
+      ind.textContent = "⚠️ 離線模式";
+      console.error(e);
+    }
+  }
+
+  document.querySelectorAll("#ledgerSeg button").forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll("#ledgerSeg button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentLedger = btn.dataset.ledger;
+      refreshViews();
+    };
+  });
+
+  document.querySelectorAll("#typeSeg button").forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll("#typeSeg button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentType = btn.dataset.type;
+      renderCategorySelect();
+    };
+  });
+
+  function renderCategorySelect() {
+    const sel = document.getElementById("category");
+    sel.innerHTML = categories[currentType].map(c => `<option value="${c}">${c}</option>`).join("");
+  }
+
+  function updateTodayHint() {
+    const today = new Date().toISOString().split("T")[0];
+    const count = records.filter(r => r.date === today && r.ledger === currentLedger).length;
+    document.getElementById("todayHint").textContent = count > 0 ? `「${currentLedger}」今天已記 ${count} 筆` : "今天還沒記帳";
+  }
+
+  function saveSettings() {
+    const url = document.getElementById("gasUrl").value.trim() || DEFAULT_GAS_URL;
+    localStorage.setItem("cfo_gas_url", url);
+    localStorage.setItem("cfo_gemini_key", document.getElementById("geminiKey").value.trim());
+    alert("設定已儲存！");
+    syncFromCloud();
+  }
+
+  document.getElementById("receiptInput").addEventListener("change", async function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const key = localStorage.getItem("cfo_gemini_key");
+    if (!key) {
+      alert("請先到「資料」分頁填入 Gemini API Key，才能使用 AI 辨識收據喔！");
+      return;
+    }
+    const hint = document.getElementById("aiHint");
+    hint.textContent = "⏳ AI 正在辨識收據中，請稍候...";
+
+    const reader = new FileReader();
+    reader.onload = async function() {
+      const base64Data = reader.result.split(",")[1];
+      const prompt = `請辨識這張收據或發票，並嚴格只回傳 JSON 格式（不要加 markdown 標記），欄位如下：
+{"date":"YYYY-MM-DD","amount":數字,"category":"從以下選一：${categories["支出"].join(",")}","note":"店家名稱或簡短品項"}`;
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: file.type, data: base64Data } }
+              ]
+            }]
+          })
+        });
+        const data = await res.json();
+        const rawText = data.candidates[0].content.parts[0].text.replace(/```json|```/g, "").trim();
+        const parsed = JSON.parse(rawText);
+
+        if (parsed.date) document.getElementById("date").value = parsed.date;
+        if (parsed.amount) document.getElementById("amount").value = parsed.amount;
+        if (parsed.category && categories["支出"].includes(parsed.category)) {
+          document.getElementById("category").value = parsed.category;
+        }
+        if (parsed.note) document.getElementById("note").value = parsed.note;
+        hint.textContent = "✅ 辨識完成！請確認欄位後按「存下這筆」。";
+      } catch (err) {
+        hint.textContent = "⚠️ 辨識失敗，請確認 API Key 或手動輸入。";
+        console.error(err);
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+
+  async function saveRecord() {
+    const amount = Number(document.getElementById("amount").value);
+    if (!amount || amount <= 0) {
+      alert("請輸入有效金額");
+      return;
+    }
+    const rec = {
+      ledger: currentLedger,
+      type: currentType,
+      amount: amount,
+      date: document.getElementById("date").value,
+      category: document.getElementById("category").value,
+      tax: document.getElementById("tax").value,
+      note: document.getElementById("note").value.trim()
+    };
+
+    records.unshift(rec);
+    localStorage.setItem("cfo_records", JSON.stringify(records));
+
+    const status = document.getElementById("saveStatus");
+    const btn = document.getElementById("saveBtn");
+    btn.disabled = true;
+    status.textContent = "正在同步至 Google 試算表...";
+
+    const gasUrl = localStorage.getItem("cfo_gas_url") || DEFAULT_GAS_URL;
+    if (gasUrl) {
+      try {
+        await fetch(gasUrl, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(rec)
+        });
+        status.textContent = "✅ 已儲存並同步至 Google 試算表！";
+      } catch (e) {
+        status.textContent = "已存本機（試算表同步失敗）";
+      }
+    }
+
+    document.getElementById("amount").value = "";
+    document.getElementById("note").value = "";
+    document.getElementById("tax").value = "無";
+    btn.disabled = false;
+    updateTodayHint();
+    setTimeout(() => { status.textContent = ""; }, 3000);
+  }
+
+  function switchTab(tab, btn) {
+    document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+    document.getElementById("page-" + tab).classList.add("active");
+    document.querySelectorAll(".tab-bar button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    if (tab === "month" || tab === "tax") {
+      syncFromCloud();
+    }
+    refreshViews();
+  }
+
+  function refreshViews() {
+    updateTodayHint();
+    renderMonth();
+    renderTax();
+  }
+
+  function renderMonth() {
+    const ym = new Date().toISOString().slice(0, 7);
+    document.getElementById("monthLabel").textContent = `${ym}｜${currentLedger}帳本`;
+    const list = records.filter(r => r.ledger === currentLedger && r.date.startsWith(ym));
+
+    let exp = 0, inc = 0;
+    const catMap = {};
+    list.forEach(r => {
+      if (r.type === "支出") {
+        exp += r.amount;
+        catMap[r.category] = (catMap[r.category] || 0) + r.amount;
+      } else inc += r.amount;
+    });
+
+    document.getElementById("sumExp").textContent = "$" + exp.toLocaleString();
+    document.getElementById("sumInc").textContent = "$" + inc.toLocaleString();
+
+    const ml = document.getElementById("monthList");
+    ml.innerHTML = list.length === 0 ? "<div style='color:#999;font-size:13px;'>本月尚無紀錄</div>" :
+      list.map(r => `
+        <div class="list-item">
+          <div>
+            <div><span class="badge">${r.category}</span>${r.note || r.type}</div>
+            <div style="font-size:11px;color:#888;margin-top:2px;">${r.date}${r.tax !== '無' ? ' · 報稅:' + r.tax : ''}</div>
+          </div>
+          <div class="${r.type === '支出' ? 'amt-exp' : 'amt-inc'}">${r.type === '支出' ? '-' : '+'}$${r.amount.toLocaleString()}</div>
+        </div>`).join("");
+
+    const ctx = document.getElementById("catChart").getContext("2d");
+    if (chartInstance) chartInstance.destroy();
+    const labels = Object.keys(catMap);
+    if (labels.length > 0) {
+      chartInstance = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+          labels: labels,
+          datasets: [{
+            data: Object.values(catMap),
+            backgroundColor: ["#b83b22", "#e07a5f", "#f2cc8f", "#81b29a", "#3d405b", "#6e6a65", "#a8dadc"]
+          }]
+        },
+        options: { plugins: { legend: { position: "bottom" } } }
+      });
+    }
+  }
+
+  function renderTax() {
+    const list = records.filter(r => r.ledger === currentLedger && r.tax && r.tax !== "無");
+    const map = {};
+    list.forEach(r => map[r.tax] = (map[r.tax] || 0) + r.amount);
+
+    const sumEl = document.getElementById("taxSummary");
+    sumEl.innerHTML = Object.keys(map).length === 0 ? "<div style='color:#999;font-size:13px;'>目前沒有報稅項目</div>" :
+      Object.entries(map).map(([k, v]) => `<div class="list-item"><span>${k}</span><strong>$${v.toLocaleString()}</strong></div>`).join("");
+
+    const tl = document.getElementById("taxList");
+    tl.innerHTML = list.map(r => `
+      <div class="list-item">
+        <div><span class="badge">${r.tax}</span>${r.note || r.category}<div style="font-size:11px;color:#888;">${r.date}</div></div>
+        <div class="amt-exp">$${r.amount.toLocaleString()}</div>
+      </div>`).join("");
+  }
+
+  function openCatModal() {
+    document.getElementById("catModalType").textContent = currentType;
+    renderCatModalList();
+    document.getElementById("catModal").classList.add("open");
+  }
+  function closeCatModal() {
+    document.getElementById("catModal").classList.remove("open");
+    renderCategorySelect();
+  }
+  function renderCatModalList() {
+    document.getElementById("catList").innerHTML = categories[currentType].map((c, idx) => `
+      <div class="cat-row"><span>${c}</span><button class="del-btn" onclick="delCat(${idx})">刪除</button></div>
+    `).join("");
+  }
+  function addCategory() {
+    const name = document.getElementById("newCatName").value.trim();
+    if (name && !categories[currentType].includes(name)) {
+      categories[currentType].push(name);
+      localStorage.setItem("cfo_cats", JSON.stringify(categories));
+      document.getElementById("newCatName").value = "";
+      renderCatModalList();
+    }
+  }
+  function delCat(idx) {
+    if (categories[currentType].length <= 1) return alert("至少要保留一個類別");
+    categories[currentType].splice(idx, 1);
+    localStorage.setItem("cfo_cats", JSON.stringify(categories));
+    renderCatModalList();
+  }
+
+  function exportCSV() {
+    if (records.length === 0) return alert("目前沒有資料可匯出");
+    let csv = "\uFEFF日期,帳本,類型,金額,類別,報稅用途,備註\n";
+    records.forEach(r => {
+      csv += `${r.date},${r.ledger},${r.type},${r.amount},${r.category},${r.tax},"${(r.note||'').replace(/"/g,'""')}"\n`;
+    });
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `個人財務長_記帳匯出_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+  }
+
+  function clearAllData() {
+    if (confirm("確定要清空本機快取紀錄嗎？（重新同步後會從試算表抓回來）")) {
+      records = [];
+      localStorage.setItem("cfo_records", "[]");
+      refreshViews();
+    }
+  }
+
+  renderCategorySelect();
+  refreshViews();
+  syncFromCloud();
+</script>
+</body>
+</html>
